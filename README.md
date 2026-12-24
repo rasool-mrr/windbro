@@ -45,3 +45,12 @@ engine.py · net_utils.py · secrets_store.py · tray.py · fetch_engine.py · t
 ## Package
     pip install pyinstaller
     flet pack main.py --name WindBro     (copy the engine\ folder next to WindBro.exe)
+
+## More info
+WindBro is an independent project, not affiliated with or endorsed by Windscribe or sing-box. It uses
+Windscribe's private client API with your own account, so it can break if Windscribe changes that API,
+and Windscribe's terms of service may restrict it.
+
+## License
+[GNU General Public License v3.0 or later](LICENSE). It comes with no warranty. Third-party components
+keep their own licenses; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
