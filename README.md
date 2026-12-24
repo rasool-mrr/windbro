@@ -1,4 +1,4 @@
-# PyAccess
+﻿# WindBro
 
 A Python client for Windows that sends your whole PC through Windscribe's HTTPS proxy servers
 (port 443), for networks that block normal VPN protocols. It follows the design of
@@ -32,7 +32,7 @@ Logs: logs\log (app errors) and logs\engine.log (sing-box).
   "Not protected" meanwhile). Use Reset network if your internet gets stuck.
 - Switching servers restarts the engine (a brief drop). The original keeps the adapter up.
 - Your password is never stored. The session is saved encrypted for your Windows account
-  (%APPDATA%\PyAccess\secrets.bin); Sign out deletes it. The temporary engine config that holds
+  (%APPDATA%\WindBro\secrets.bin); Sign out deletes it. The temporary engine config that holds
   the proxy credentials is deleted as soon as the engine has started.
 
 ## Files
@@ -44,4 +44,4 @@ engine.py · net_utils.py · secrets_store.py · tray.py · fetch_engine.py · t
 
 ## Package
     pip install pyinstaller
-    flet pack main.py --name PyAccess     (copy the engine\ folder next to PyAccess.exe)
+    flet pack main.py --name WindBro     (copy the engine\ folder next to WindBro.exe)
