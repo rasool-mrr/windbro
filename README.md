@@ -1,2 +1,47 @@
-# windbro
-Windows client that routes your whole PC through Windscribe’s HTTPS proxy servers (port 443) using sing-box, for networks that block normal VPN protocols. Unofficial, not affiliated with Windscribe.
+# PyAccess
+
+A Python client for Windows that sends your whole PC through Windscribe's HTTPS proxy servers
+(port 443), for networks that block normal VPN protocols. It follows the design of
+[acylicide/access](https://github.com/acylicide/access) and runs on the sing-box engine.
+
+Licensed GPL-3.0-or-later because it ports logic from that project.
+It uses Windscribe's private client API with your own account. It can break if Windscribe
+changes that API, and Windscribe's terms of service may restrict it. Use at your own risk.
+
+## Setup (Windows 10/11 64-bit, Python 3.10+)
+    pip install -r requirements.txt
+    python fetch_engine.py      # optional: the app also offers to download sing-box if it is missing
+    double-click PyAccess.pyw   # approve the admin prompt; no terminal window
+
+Logs: logs\log (app errors) and logs\engine.log (sing-box).
+
+## Use
+1. Sign in with your Windscribe username and password (2FA code only if you use it).
+   If a puzzle appears, drag the piece into the gap yourself. It is never solved automatically.
+2. All servers are ping-checked once at start. Best servers lists them fastest first (tap one to
+   select it, or check them all again while disconnected). Then press Connect.
+3. Status shows "Protected" and your new public IP. Closing the window (or tray -> Quit)
+   disconnects and exits.
+
+## What it does and doesn't cover
+- TCP for every app. UDP is blocked while connected (games and calls won't work).
+- DNS stays inside the proxy (fake-IP answers, DoH to 1.1.1.1 through the proxy). IPv6 is captured too.
+- Private/LAN addresses and this app's own API calls go direct.
+- Kill switch is routing-based, like the original: traffic has no direct fallback while the engine
+  runs. If the engine itself stops, traffic goes direct until the app restarts it (status shows
+  "Not protected" meanwhile). Use Reset network if your internet gets stuck.
+- Switching servers restarts the engine (a brief drop). The original keeps the adapter up.
+- Your password is never stored. The session is saved encrypted for your Windows account
+  (%APPDATA%\PyAccess\secrets.bin); Sign out deletes it. The temporary engine config that holds
+  the proxy credentials is deleted as soon as the engine has started.
+
+## Files
+main.py (admin + start) · ui.py (Flet) · captcha.py · logsetup.py · windscribe_api.py · config_builder.py ·
+engine.py · net_utils.py · secrets_store.py · tray.py · fetch_engine.py · tests/
+
+## Test
+    python -m unittest tests/test_core.py
+
+## Package
+    pip install pyinstaller
+    flet pack main.py --name PyAccess     (copy the engine\ folder next to PyAccess.exe)
