@@ -47,4 +47,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist && 7z a ../WindBro-windows-x64.zip . && cd ..
-          gh release create "$GITHUB_REF_NAME" WindBro-windows-x64.zip --generate-notes
+          gh release create "$GITHUB_REF_NAME" WindBro-windows-x64.zip --generate-notes || gh release upload "$GITHUB_REF_NAME" WindBro-windows-x64.zip --clobber
