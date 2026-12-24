@@ -1,5 +1,9 @@
 ﻿# WindBro
 
+<p align="center">
+  <img src="docs/windbro.png" alt="WindBro main screen" width="320">
+</p>
+
 A Python client for Windows that sends your whole PC through Windscribe's HTTPS proxy servers
 (port 443), for networks that block normal VPN protocols. It follows the design of
 [acylicide/access](https://github.com/acylicide/access) and runs on the sing-box engine.
