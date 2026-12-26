@@ -10,7 +10,7 @@ import time
 from dataclasses import dataclass
 from typing import Callable, Optional
 
-from config_builder import build_config
+from config_builder import TUN_NAME, build_config
 from net_utils import resolve_hosts
 from paths import CONFIG_PATH, ENGINE_EXE, LOG_PATH
 from windscribe_api import ProxyCreds
@@ -57,6 +57,7 @@ class Engine:
         self._hosts: list = []
         self._stopping = False
         self._gen = 0
+        self.tun_name = TUN_NAME
 
     @property
     def running(self) -> bool:
@@ -66,11 +67,17 @@ class Engine:
         if self.on_event:
             self.on_event(kind, msg)
 
+    def reset_network(self) -> None:
+        reset_network()
+
+    def _clear_leftovers(self) -> None:
+        reset_network()  # from an earlier crash
+
     def start(self, target: ConnectTarget) -> None:
         if not ENGINE_EXE.is_file():
             raise EngineError(f"Engine not found: {ENGINE_EXE}\nRun: python fetch_engine.py")
         self.stop()
-        reset_network()  # clear leftovers from an earlier crash
+        self._clear_leftovers()
         self.target = target
         self._hosts = resolve_hosts(target.hostnames)  # before the tunnel is up
         self._stopping = False
@@ -144,3 +151,10 @@ class Engine:
         self._gen += 1
         self._kill()
         self.proc = None
+
+
+def create_engine(on_event: Optional[Callable[..., None]] = None) -> Engine:
+    if sys.platform == "darwin":
+        from mac_engine import MacEngine
+        return MacEngine(on_event)
+    return Engine(on_event)

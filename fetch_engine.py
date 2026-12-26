@@ -7,7 +7,10 @@ Usage: python fetch_engine.py [--version 1.14.4] [--sha256 <expected>]
 import argparse
 import hashlib
 import io
+import platform
 import shutil
+import sys
+import tarfile
 import tempfile
 import urllib.request
 import zipfile
@@ -17,14 +20,34 @@ from typing import Callable, Optional
 from paths import ENGINE_EXE
 
 VERSION = "1.14.4"
-SHA256 = "99185d75d314a07dbba4a130c8ad986cbeb629a07927975636b341ca61f991df"  # windows-amd64 zip of VERSION
+# Release file ending and its SHA-256 for VERSION
+PACKAGES = {
+    "windows": ("windows-amd64.zip", "99185d75d314a07dbba4a130c8ad986cbeb629a07927975636b341ca61f991df"),
+    "mac-arm64": ("darwin-arm64.tar.gz", "0d8c7f5ed5d587b0f1a5e9772a708ec3bfa4ac4c9329604b01d8d9c2ba406838"),
+    "mac-x86_64": ("darwin-amd64.tar.gz", "eae86b9b033bba50b7c44ab719e4bfac0aca05efd28483390ed3aa510f32db25"),
+}
+PACKAGE, SHA256 = PACKAGES[f"mac-{platform.machine()}" if sys.platform == "darwin" else "windows"]
+
+
+def _unpack(buf: io.BytesIO):
+    """Yield (file name, content) for every file in the archive."""
+    if PACKAGE.endswith(".zip"):
+        with zipfile.ZipFile(buf) as z:
+            for info in z.infolist():
+                if not info.is_dir():
+                    yield Path(info.filename).name, z.read(info)
+    else:
+        with tarfile.open(fileobj=buf) as t:
+            for member in t:
+                if member.isfile():
+                    yield Path(member.name).name, t.extractfile(member).read()
 
 
 def download_engine(version: str = VERSION, sha256: Optional[str] = SHA256,
                     progress: Optional[Callable[[int], None]] = None) -> str:
-    """Download and install the engine. Returns the zip's SHA-256. progress gets 0-100."""
+    """Download and install the engine. Returns the archive's SHA-256. progress gets 0-100."""
     url = (f"https://github.com/SagerNet/sing-box/releases/download/v{version}/"
-           f"sing-box-{version}-windows-amd64.zip")
+           f"sing-box-{version}-{PACKAGE}")
     buf = io.BytesIO()
     with urllib.request.urlopen(url, timeout=60) as resp:
         total = int(resp.headers.get("Content-Length") or 0)
@@ -41,15 +64,15 @@ def download_engine(version: str = VERSION, sha256: Optional[str] = SHA256,
     dest = ENGINE_EXE.parent
     dest.mkdir(parents=True, exist_ok=True)
     # Unpack aside, then move into place with the exe last, so a failure never leaves a half install.
-    with tempfile.TemporaryDirectory(dir=dest) as tmp, zipfile.ZipFile(buf) as z:
+    with tempfile.TemporaryDirectory(dir=dest) as tmp:
         names = []
-        for info in z.infolist():
-            if not info.is_dir():
-                name = Path(info.filename).name
-                (Path(tmp) / name).write_bytes(z.read(info))
-                names.append(name)
+        buf.seek(0)
+        for name, content in _unpack(buf):
+            (Path(tmp) / name).write_bytes(content)
+            names.append(name)
         if ENGINE_EXE.name not in names:
-            raise ValueError("The download does not contain sing-box.exe.")
+            raise ValueError(f"The download does not contain {ENGINE_EXE.name}.")
+        (Path(tmp) / ENGINE_EXE.name).chmod(0o755)
         for name in sorted(names, key=lambda n: n == ENGINE_EXE.name):
             shutil.move(str(Path(tmp) / name), str(dest / name))
     return digest
@@ -58,7 +81,7 @@ def download_engine(version: str = VERSION, sha256: Optional[str] = SHA256,
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--version", default=VERSION)
-    ap.add_argument("--sha256", help="expected SHA-256 of the zip; abort if it differs")
+    ap.add_argument("--sha256", help="expected SHA-256 of the archive; abort if it differs")
     args = ap.parse_args()
     expected = args.sha256 or (SHA256 if args.version == VERSION else None)
     print("Downloading sing-box", args.version)

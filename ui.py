@@ -3,13 +3,13 @@ from __future__ import annotations
 import asyncio
 import logging
 import queue
+import sys
 
 import flet as ft
 import psutil
 
 from captcha import show_captcha
-from config_builder import TUN_NAME
-from engine import ConnectTarget, Engine, reset_network
+from engine import ConnectTarget, create_engine
 from fetch_engine import VERSION, download_engine
 from net_utils import best_latency_async, intercepted, public_ip_via_tunnel
 from paths import APP_NAME, DOMAIN_CACHE, ENGINE_EXE, ICON_PATH, LOG_DIR
@@ -44,7 +44,7 @@ class App:
         self.q: queue.Queue = queue.Queue()  # messages from the engine and tray threads
         self.api = WindscribeApi(domain_cache=DOMAIN_CACHE)
         self.store = SecretStore()
-        self.engine = Engine(on_event=lambda kind, msg="": self.q.put((kind, msg)))
+        self.engine = create_engine(on_event=lambda kind, msg="": self.q.put((kind, msg)))
         self.sess = self.creds = self.selected = self.active = None
         self.usable: dict = {}
         self.pings: dict = {}
@@ -64,7 +64,8 @@ class App:
         page.window.resizable = page.window.maximizable = False
         page.window.prevent_close = True  # so we can disconnect before the window goes
         page.window.on_event = self.on_window
-        page.theme = page.dark_theme = ft.Theme(color_scheme_seed="#2F80ED", font_family="Segoe UI")
+        page.theme = page.dark_theme = ft.Theme(
+            color_scheme_seed="#2F80ED", font_family="Segoe UI" if sys.platform == "win32" else None)
         page.theme_mode = ft.ThemeMode.DARK
         page.padding = 20
         page.horizontal_alignment = ft.CrossAxisAlignment.STRETCH  # screens fill the width, so they center
@@ -490,7 +491,11 @@ class App:
         self.attempt += 1
         self.set_state("idle", "Resetting network…")
         await asyncio.to_thread(self.engine.stop)
-        await asyncio.to_thread(reset_network)
+        try:
+            await asyncio.to_thread(self.engine.reset_network)
+        except Exception as e:  # noqa: BLE001 - for example, the macOS password dialog was cancelled
+            log.exception("Network reset failed")
+            return self.set_state("idle", f"Network not reset: {e}")
         self.set_state("idle", "Network reset")
 
     # ---------- state ----------
@@ -553,7 +558,7 @@ class App:
         last = None
         while True:
             await asyncio.sleep(1)
-            io = psutil.net_io_counters(pernic=True).get(TUN_NAME)
+            io = psutil.net_io_counters(pernic=True).get(self.engine.tun_name)
             if self.state == "connected" and io and last:
                 self.speed_text.value = (f"↓ {fmt_speed(io.bytes_recv - last.bytes_recv)}    "
                                          f"↑ {fmt_speed(io.bytes_sent - last.bytes_sent)}")

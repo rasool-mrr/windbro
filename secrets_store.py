@@ -1,15 +1,20 @@
-"""Saves the Windscribe session + proxy credentials, encrypted for your Windows account (DPAPI).
+"""Saves the Windscribe session + proxy credentials, encrypted for your Windows account (DPAPI)
+or in your macOS login Keychain.
 Your account password is never stored."""
 from __future__ import annotations
 
 import ctypes
 import json
+import logging
 import os
+import sys
 from ctypes import wintypes
 from dataclasses import asdict, dataclass
 from typing import Optional
 
 from paths import SECRETS_PATH
+
+KEYCHAIN_ITEM = ("WindBro", "session")  # service, account
 
 
 @dataclass
@@ -40,8 +45,21 @@ def _crypt(data: bytes, protect: bool) -> bytes:
         kernel32.LocalFree(ctypes.cast(out.pbData, ctypes.c_void_p))
 
 
+def _keychain(action):
+    """Run action on the macOS Keychain. None if it is locked or access was refused."""
+    import keyring.backends.macOS
+    from keyring.errors import KeyringError
+    try:
+        return action(keyring.backends.macOS.Keyring())
+    except KeyringError:
+        logging.warning("Keychain access failed", exc_info=True)
+        return None
+
+
 class SecretStore:
     def save(self, s: StoredSecrets) -> None:
+        if sys.platform == "darwin":
+            return _keychain(lambda k: k.set_password(*KEYCHAIN_ITEM, json.dumps(asdict(s))))
         if os.name != "nt":
             return
         try:
@@ -50,6 +68,12 @@ class SecretStore:
             pass
 
     def load(self) -> Optional[StoredSecrets]:
+        if sys.platform == "darwin":
+            text = _keychain(lambda k: k.get_password(*KEYCHAIN_ITEM))
+            try:
+                return StoredSecrets(**json.loads(text)) if text else None
+            except (ValueError, TypeError):
+                return None
         if os.name != "nt" or not SECRETS_PATH.is_file():
             return None
         try:
@@ -58,6 +82,10 @@ class SecretStore:
             return None
 
     def clear(self) -> None:
+        if sys.platform == "darwin":
+            if _keychain(lambda k: k.get_password(*KEYCHAIN_ITEM)):
+                _keychain(lambda k: k.delete_password(*KEYCHAIN_ITEM))
+            return
         try:
             SECRETS_PATH.unlink(missing_ok=True)
         except OSError:

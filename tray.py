@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import logging
+import sys
 from typing import Callable
 
-import pystray
 from PIL import Image, ImageDraw
 
 from paths import APP_NAME, ICON_PATH
@@ -26,6 +26,10 @@ def _icon_image() -> Image.Image:
 
 class TrayIcon:
     def __init__(self, on_show: Callable[[], None], on_quit: Callable[[], None]):
+        self.icon = None
+        if sys.platform == "darwin":
+            return  # a menu bar icon needs this process's main thread, which Flet uses; the Dock covers it
+        import pystray
         menu = pystray.Menu(
             pystray.MenuItem("Show", lambda: on_show(), default=True),
             pystray.MenuItem("Quit", lambda: on_quit()),
@@ -34,4 +38,5 @@ class TrayIcon:
         self.icon.run_detached()
 
     def stop(self) -> None:
-        self.icon.stop()
+        if self.icon:
+            self.icon.stop()
