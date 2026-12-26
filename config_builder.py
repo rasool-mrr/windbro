@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Optional
 
 from paths import CACHE_DB
 
@@ -26,8 +27,9 @@ def parent_domain(host: str) -> str:
     return ".".join(labels[-2:]) if len(labels) > 2 else host.strip(".")
 
 
-def build_config(hosts: list, username: str, password: str, log_path: str,
-                 app_process_names: list, port: int = 443) -> dict:
+def build_config(hosts: list, username: str, password: str, log_path: Optional[str],
+                 app_process_names: list, port: int = 443, tun_name: str = TUN_NAME,
+                 fake_ip_range: str = FAKE_IP_RANGE) -> dict:
     if not hosts:
         raise ValueError("At least one proxy host is required.")
 
@@ -63,25 +65,26 @@ def build_config(hosts: list, username: str, password: str, log_path: str,
         {"protocol": "dns", "action": "hijack-dns"},
         {"port": 53, "action": "hijack-dns"},
         {"inbound": ["probe-in"], "action": "route", "outbound": PROXY_TAG},
-        # this app's own API calls go direct (as in the extension's PAC)
-        {"process_name": list(app_process_names), "action": "route", "outbound": "direct"},
         {"ip_is_private": True, "action": "route", "outbound": "direct"},
         # HTTPS proxies carry TCP only: refuse UDP so nothing leaks (QUIC falls back to TCP)
         {"network": "udp", "action": "reject"},
     ]
 
+    if app_process_names:  # this app's own API calls go direct (as in the extension's PAC)
+        rules.insert(4, {"process_name": list(app_process_names), "action": "route", "outbound": "direct"})
+
     return {
-        "log": {"level": "info", "timestamp": True, "output": log_path},
+        "log": {"level": "info", "timestamp": True, **({"output": log_path} if log_path else {})},
         "dns": {
             "servers": [
                 {"type": "https", "tag": "dns-remote", "server": "1.1.1.1", "detour": PROXY_TAG},
-                {"type": "fakeip", "tag": "dns-fake", "inet4_range": FAKE_IP_RANGE},
+                {"type": "fakeip", "tag": "dns-fake", "inet4_range": fake_ip_range},
             ],
             "rules": dns_rules, "final": "dns-remote", "strategy": "ipv4_only",
         },
         "inbounds": [
             {
-                "type": "tun", "tag": "tun-in", "interface_name": TUN_NAME,
+                "type": "tun", "tag": "tun-in", "interface_name": tun_name,
                 # IPv6 is captured too, so nothing leaks over v6 (DNS only returns A records)
                 "address": [f"{TUN_V4}/30", f"{TUN_V6}/126"],
                 "mtu": 9000, "auto_route": True, "strict_route": True, "stack": "mixed",
@@ -91,7 +94,7 @@ def build_config(hosts: list, username: str, password: str, log_path: str,
         "outbounds": outbounds,
         "route": {
             "rules": rules, "final": PROXY_TAG,
-            "auto_detect_interface": True, "find_process": True,
+            "auto_detect_interface": True, "find_process": bool(app_process_names),
             "default_domain_resolver": "dns-remote",
         },
         "experimental": {"cache_file": {"enabled": True, "path": str(CACHE_DB), "store_fakeip": True}},

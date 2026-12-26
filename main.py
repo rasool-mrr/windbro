@@ -1,6 +1,7 @@
 import ctypes
 import logging
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -28,14 +29,23 @@ def elevate() -> bool:
     return rc > 32  # <= 32 means failure or UAC prompt declined
 
 
+def show_error(text: str) -> None:
+    if os.name == "nt":
+        ctypes.windll.user32.MessageBoxW(None, text, "WindBro", 0x10)
+    else:
+        subprocess.run(["/usr/bin/osascript", "-e", "on run argv",
+                        "-e", 'display alert "WindBro" message (item 1 of argv) as critical', "-e", "end run", text])
+
+
 def main() -> None:
-    if os.name != "nt":
-        sys.exit("PyAccess is Windows-only.")
+    if sys.platform not in ("win32", "darwin"):
+        sys.exit("WindBro runs on Windows and macOS only.")
     os.chdir(HERE)
     import logsetup
     logsetup.setup()
     try:
-        if not is_admin():  # needed to create the TUN adapter
+        # Needed to create the TUN adapter. On macOS only the engine gets it, see mac_engine.py.
+        if os.name == "nt" and not is_admin():
             if not elevate():
                 logging.error("Administrator access was declined or could not be requested.")
             return
@@ -47,7 +57,7 @@ def main() -> None:
         ft.run(app)
     except Exception:
         logging.exception("PyAccess crashed")
-        ctypes.windll.user32.MessageBoxW(None, "WindBro crashed. See logs\\log.", "WindBro", 0x10)
+        show_error(f"WindBro crashed. See {Path('logs', 'log')}.")
 
 
 if __name__ == "__main__":

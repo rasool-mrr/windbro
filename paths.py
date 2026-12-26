@@ -6,6 +6,8 @@ ROOT = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__
 
 
 def _data_dir() -> Path:
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "WindBro"
     base = Path(os.environ.get("APPDATA", Path.home()))
     old, new = base / "PyAccess", base / "WindBro"
     if old.is_dir() and not new.exists():
@@ -21,7 +23,7 @@ APP_DIR.mkdir(parents=True, exist_ok=True)
 
 APP_NAME = "WindBro"
 ICON_PATH = ROOT / "favicon.ico"
-ENGINE_EXE = ROOT / "engine" / "sing-box.exe"
+ENGINE_EXE = ROOT / "engine" / ("sing-box.exe" if os.name == "nt" else "sing-box")
 CONFIG_PATH = APP_DIR / "config.json"
 LOG_DIR = ROOT / "logs"
 LOG_DIR.mkdir(exist_ok=True)

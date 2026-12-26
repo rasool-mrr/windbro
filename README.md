@@ -19,6 +19,21 @@ changes that API, and Windscribe's terms of service may restrict it. Use at your
 
 Logs: logs\log (app errors) and logs\engine.log (sing-box).
 
+## Setup (macOS, Python 3.10+)
+Double-click `WindBro.command`. The first run installs the Python packages into `.venv`, and Flet downloads
+its window (about 56 MB). Then use the app's "Download sing-box" button, or run
+`.venv/bin/python fetch_engine.py`.
+
+What is different on macOS:
+- The app runs as you. Only the engine runs as administrator, through `mac_helper.py`. macOS asks for
+  your password at the first Connect after opening the app. Quitting or crashing stops the engine.
+- Turn off other VPN apps first. WindBro refuses to connect while one is on.
+- No app skips the tunnel, WindBro included. Only local network addresses go direct.
+- The tunnel becomes the system's DNS server. If a check shows that macOS isn't using it, the tunnel is
+  closed instead of leaking your DNS lookups.
+- The session is saved in your login Keychain, and the proxy credentials are never written to a file.
+- There is no menu bar icon.
+
 ## Use
 1. Sign in with your Windscribe username and password (2FA code only if you use it).
    If a puzzle appears, drag the piece into the gap yourself. It is never solved automatically.
@@ -41,10 +56,11 @@ Logs: logs\log (app errors) and logs\engine.log (sing-box).
 
 ## Files
 main.py (admin + start) · ui.py (Flet) · captcha.py · logsetup.py · windscribe_api.py · config_builder.py ·
-engine.py · net_utils.py · secrets_store.py · tray.py · fetch_engine.py · tests/
+engine.py · mac_engine.py · mac_helper.py · net_utils.py · secrets_store.py · tray.py · fetch_engine.py · tests/
 
 ## Test
     python -m unittest tests/test_core.py
+    python -m unittest tests/test_mac.py       # on a Mac
 
 ## Package
     pip install pyinstaller
